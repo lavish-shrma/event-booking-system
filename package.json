@@ -1,0 +1,16 @@
+{
+  "name": "event-booking-system",
+  "version": "1.0.0",
+  "description": "Mini Event Management System using Express and MySQL",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "js-yaml": "^4.1.0",
+    "mysql2": "^3.11.3",
+    "swagger-ui-express": "^5.0.1"
+  }
+}

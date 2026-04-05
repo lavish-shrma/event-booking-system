@@ -1,0 +1,435 @@
+openapi: 3.0.3
+info:
+  title: Mini Event Management System API
+  version: 1.0.0
+  description: API for events, bookings, and attendance management.
+servers:
+  - url: http://localhost:3000
+paths:
+  /events:
+    get:
+      summary: Get all upcoming events
+      description: Return all events where date >= NOW().
+      responses:
+        '200':
+          description: Upcoming events fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetEventsResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Create a new event
+      description: Create a new event with remaining_tickets initialized to total_capacity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventRequest'
+      responses:
+        '201':
+          description: Event created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateEventResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /bookings:
+    post:
+      summary: Create a booking
+      description: Book one ticket for a user for an event using an atomic transaction with FOR UPDATE lock.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+      responses:
+        '201':
+          description: Booking created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateBookingResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: User or event not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: No tickets available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /users/{id}/bookings:
+    get:
+      summary: Get all bookings for a user
+      description: Return all bookings for a specific user.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: User bookings fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetUserBookingsResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /events/{id}/attendance:
+    post:
+      summary: Record event attendance
+      description: Record attendance for a booking code and return ticket info.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordAttendanceRequest'
+      responses:
+        '200':
+          description: Attendance recorded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordAttendanceResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Booking not found or does not belong to this event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Attendance already recorded for this booking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Internal server error
+
+    Event:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - date
+        - total_capacity
+        - remaining_tickets
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Node.js Backend Bootcamp
+        description:
+          type: string
+          example: Hands-on backend workshop.
+        date:
+          type: string
+          format: date-time
+          example: '2030-06-15T10:00:00.000Z'
+        total_capacity:
+          type: integer
+          example: 100
+        remaining_tickets:
+          type: integer
+          example: 80
+
+    GetEventsResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+
+    CreateEventRequest:
+      type: object
+      required:
+        - title
+        - description
+        - date
+        - total_capacity
+      properties:
+        title:
+          type: string
+          example: API Architecture Summit
+        description:
+          type: string
+          example: Deep dive into scalable API design.
+        date:
+          type: string
+          format: date-time
+          example: '2030-08-01T09:00:00.000Z'
+        total_capacity:
+          type: integer
+          minimum: 1
+          example: 100
+
+    CreateEventResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/Event'
+
+    CreateBookingRequest:
+      type: object
+      required:
+        - user_id
+        - event_id
+      properties:
+        user_id:
+          type: integer
+          minimum: 1
+          example: 1
+        event_id:
+          type: integer
+          minimum: 1
+          example: 1
+
+    BookingData:
+      type: object
+      required:
+        - booking_id
+        - booking_code
+        - event_id
+        - user_id
+        - booking_date
+      properties:
+        booking_id:
+          type: integer
+          example: 1
+        booking_code:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        event_id:
+          type: integer
+          example: 1
+        user_id:
+          type: integer
+          example: 1
+        booking_date:
+          type: string
+          format: date-time
+          example: '2030-05-01T12:30:00.000Z'
+
+    CreateBookingResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/BookingData'
+
+    UserBookingEvent:
+      type: object
+      required:
+        - id
+        - title
+        - date
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Node.js Backend Bootcamp
+        date:
+          type: string
+          format: date-time
+          example: '2030-06-15T10:00:00.000Z'
+
+    UserBookingItem:
+      type: object
+      required:
+        - booking_id
+        - booking_code
+        - booking_date
+        - event
+      properties:
+        booking_id:
+          type: integer
+          example: 1
+        booking_code:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        booking_date:
+          type: string
+          format: date-time
+          example: '2030-05-01T12:30:00.000Z'
+        event:
+          $ref: '#/components/schemas/UserBookingEvent'
+
+    GetUserBookingsResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserBookingItem'
+
+    RecordAttendanceRequest:
+      type: object
+      required:
+        - booking_code
+      properties:
+        booking_code:
+          type: string
+          example: 550e8400-e29b-41d4-a716-446655440000
+
+    AttendanceData:
+      type: object
+      required:
+        - message
+        - booking_code
+        - user_id
+        - event_id
+        - tickets_booked
+        - entry_time
+      properties:
+        message:
+          type: string
+          example: Attendance recorded
+        booking_code:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        user_id:
+          type: integer
+          example: 1
+        event_id:
+          type: integer
+          example: 1
+        tickets_booked:
+          type: integer
+          example: 1
+        entry_time:
+          type: string
+          format: date-time
+          example: '2030-05-01T13:00:00.000Z'
+
+    RecordAttendanceResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/AttendanceData'
